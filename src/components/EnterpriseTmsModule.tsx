@@ -14,6 +14,7 @@ import {
   generateDocCode,
 } from "@/lib/logistics";
 import { ActionMenu, Drawer, ModuleHeader } from "./ui/Primitives";
+import { TmsControlTowerAnimation } from "./ui/ModuleAnimations";
 
 interface Props {
   contracts: TmsContract[];
@@ -202,6 +203,8 @@ export function EnterpriseTmsModule({
           header to award RFQs or trigger auto-dispatch.
         </div>
       )}
+
+      <TmsControlTowerAnimation contractCount={contracts.length} />
 
       {/* Clean Lane Contracts Table */}
       <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">

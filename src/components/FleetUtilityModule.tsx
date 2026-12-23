@@ -1,13 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import {
-  AlertTriangle,
-  CheckCircle2,
-  Fuel,
-  Plus,
-  Truck,
-} from "lucide-react";
+import { Plus, Truck } from "lucide-react";
 import {
   supabase,
   type Organization,
@@ -21,6 +15,7 @@ import {
   Drawer,
   ModuleHeader,
 } from "./ui/Primitives";
+import { FleetDrivingScene } from "./ui/ModuleAnimations";
 
 interface Props {
   vehicles: Vehicle[];
@@ -42,7 +37,9 @@ export function FleetUtilityModule({
     activeOrg.role === "aggregator" ||
     activeOrg.role === "admin";
 
-  // Calculator state
+  const [subView, setSubView] = useState<"studio" | "fleet">("studio");
+
+  // Studio Telemetry State
   const [distanceKm, setDistanceKm] = useState(1420);
   const [dryRunKm, setDryRunKm] = useState(0);
   const [mileageKmpl, setMileageKmpl] = useState(3.4);
@@ -132,11 +129,11 @@ export function FleetUtilityModule({
   }
 
   return (
-    <div>
+    <div className="space-y-5">
       <ModuleHeader
         pillar="Module A · Fleet Utility"
         title="Fleet & Fuel Profitability Studio"
-        purpose="Evaluate contract affordability (fuel, terrain, dry-run buffer) before bidding and manage your registered trucks & drivers."
+        purpose="Simulate rolling fuel & suspension economics across terrains before bidding, and manage your registered fleet."
         roleHint={isSupplyRole ? "Supply Workspace" : "Read-Only Preview"}
         primaryAction={
           isSupplyRole ? (
@@ -151,212 +148,247 @@ export function FleetUtilityModule({
         }
       />
 
-      {/* Interactive Profitability Studio */}
-      <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm mb-6">
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-          <div className="flex items-center gap-2">
-            <Fuel className="w-5 h-5 text-amber-600" />
+      {/* Focused Sub-View Switcher */}
+      <div className="inline-flex rounded-xl bg-slate-200/70 p-1 text-xs font-semibold">
+        <button
+          onClick={() => setSubView("studio")}
+          className={`px-3.5 py-1.5 rounded-lg transition ${
+            subView === "studio"
+              ? "bg-white text-slate-900 shadow-sm"
+              : "text-slate-600 hover:text-slate-900"
+          }`}
+        >
+          Profitability Studio
+        </button>
+        <button
+          onClick={() => setSubView("fleet")}
+          className={`px-3.5 py-1.5 rounded-lg transition ${
+            subView === "fleet"
+              ? "bg-white text-slate-900 shadow-sm"
+              : "text-slate-600 hover:text-slate-900"
+          }`}
+        >
+          Registered Fleet ({vehicles.length})
+        </button>
+      </div>
+
+      {subView === "studio" ? (
+        <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+          {/* Dynamic Truck Driving & Suspension Bounce Animation */}
+          <FleetDrivingScene
+            terrainType={terrainType}
+            verdict={calc.verdict}
+            marginPercent={calc.marginPercent}
+          />
+
+          {/* Unified Telemetry Strip */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 rounded-xl border border-slate-200 bg-slate-50 mb-6">
+            <div className="p-3.5">
+              <div className="text-[11px] text-slate-500">Net Est. Margin</div>
+              <div
+                className={`text-lg font-bold tabular-nums ${
+                  calc.netMargin >= 0 ? "text-emerald-700" : "text-rose-600"
+                }`}
+              >
+                {formatINR(calc.netMargin)}
+              </div>
+            </div>
+            <div className="p-3.5">
+              <div className="text-[11px] text-slate-500">
+                Fuel ({calc.fuelRequiredLiters} L)
+              </div>
+              <div className="text-lg font-bold text-slate-900 tabular-nums">
+                {formatINR(calc.fuelCost)}
+              </div>
+            </div>
+            <div className="p-3.5">
+              <div className="text-[11px] text-slate-500">Tolls &amp; Driver</div>
+              <div className="text-lg font-bold text-slate-900 tabular-nums">
+                {formatINR(calc.tollEstimate + calc.driverAllowance)}
+              </div>
+            </div>
+            <div className="p-3.5">
+              <div className="text-[11px] text-slate-500">Distance &amp; Stops</div>
+              <div className="text-lg font-bold text-slate-900 tabular-nums">
+                {calc.totalDistanceKm} km · {calc.estimatedFuelStops} stops
+              </div>
+            </div>
+          </div>
+
+          {/* Interactive Sliders & Segmented Terrain Control */}
+          <div className="space-y-5 mb-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+              <div>
+                <div className="flex justify-between text-xs mb-1.5">
+                  <span className="font-medium text-slate-600">
+                    Route Distance
+                  </span>
+                  <span className="font-bold text-slate-900 tabular-nums">
+                    {distanceKm} km
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={150}
+                  max={2800}
+                  step={10}
+                  value={distanceKm}
+                  onChange={(e) => setDistanceKm(Number(e.target.value))}
+                  className="w-full accent-amber-600 cursor-pointer"
+                />
+              </div>
+
+              <div>
+                <div className="flex justify-between text-xs mb-1.5">
+                  <span className="font-medium text-slate-600">
+                    Offered Freight
+                  </span>
+                  <span className="font-bold text-slate-900 tabular-nums">
+                    {formatINR(offeredFreight)}
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={15000}
+                  max={250000}
+                  step={1000}
+                  value={offeredFreight}
+                  onChange={(e) => setOfferedFreight(Number(e.target.value))}
+                  className="w-full accent-amber-600 cursor-pointer"
+                />
+              </div>
+            </div>
+
+            <div>
+              <div className="text-xs font-medium text-slate-600 mb-2">
+                Road &amp; Suspension Terrain
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                {(
+                  [
+                    { id: "highway", label: "Highway (1.0x)" },
+                    { id: "mixed", label: "Mixed NH (1.12x)" },
+                    { id: "ghat_hilly", label: "Ghat / Hilly (1.28x)" },
+                  ] as const
+                ).map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setTerrainType(t.id)}
+                    className={`py-2 px-3 rounded-xl text-xs font-semibold border transition ${
+                      terrainType === t.id
+                        ? "bg-slate-900 text-white border-slate-900"
+                        : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <Collapsible title="Advanced Fuel & Non-Hub Dry-Run Assumptions">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
+              <label className="block">
+                <span className="text-xs font-medium text-slate-600">
+                  Non-Hub Dry-Run Buffer (km)
+                </span>
+                <input
+                  type="number"
+                  value={dryRunKm}
+                  onChange={(e) => setDryRunKm(Number(e.target.value))}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5"
+                />
+              </label>
+              <label className="block">
+                <span className="text-xs font-medium text-slate-600">
+                  Truck Mileage (km/L)
+                </span>
+                <input
+                  type="number"
+                  step="0.1"
+                  value={mileageKmpl}
+                  onChange={(e) => setMileageKmpl(Number(e.target.value))}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5"
+                />
+              </label>
+              <label className="block">
+                <span className="text-xs font-medium text-slate-600">
+                  Diesel Price (₹/L)
+                </span>
+                <input
+                  type="number"
+                  value={fuelPrice}
+                  onChange={(e) => setFuelPrice(Number(e.target.value))}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5"
+                />
+              </label>
+            </div>
+          </Collapsible>
+        </div>
+      ) : (
+        <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+          <div className="flex items-center gap-2 mb-4">
+            <Truck className="w-5 h-5 text-slate-700" />
             <h2 className="text-base font-semibold text-slate-900">
-              Interactive Route Affordability Estimator
+              Registered Fleet &amp; Drivers ({vehicles.length})
             </h2>
           </div>
-          <span
-            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold ${
-              calc.verdict === "Affordable"
-                ? "bg-emerald-100 text-emerald-800"
-                : calc.verdict === "Tight Margin"
-                  ? "bg-amber-100 text-amber-800"
-                  : "bg-rose-100 text-rose-800"
-            }`}
-          >
-            {calc.verdict === "Affordable" ? (
-              <CheckCircle2 className="w-3.5 h-3.5" />
-            ) : (
-              <AlertTriangle className="w-3.5 h-3.5" />
-            )}
-            {calc.verdict} ({calc.marginPercent}% Margin)
-          </span>
-        </div>
 
-        {/* Visual KPI Strip */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
-          <div className="rounded-lg bg-slate-50 border border-slate-200 p-3">
-            <div className="text-[11px] text-slate-500">Net Est. Margin</div>
-            <div
-              className={`text-lg font-bold tabular-nums ${
-                calc.netMargin >= 0 ? "text-emerald-700" : "text-rose-600"
-              }`}
-            >
-              {formatINR(calc.netMargin)}
-            </div>
-          </div>
-          <div className="rounded-lg bg-slate-50 border border-slate-200 p-3">
-            <div className="text-[11px] text-slate-500">
-              Fuel ({calc.fuelRequiredLiters} L)
-            </div>
-            <div className="text-lg font-bold text-slate-900 tabular-nums">
-              {formatINR(calc.fuelCost)}
-            </div>
-          </div>
-          <div className="rounded-lg bg-slate-50 border border-slate-200 p-3">
-            <div className="text-[11px] text-slate-500">Tolls & Driver</div>
-            <div className="text-lg font-bold text-slate-900 tabular-nums">
-              {formatINR(calc.tollEstimate + calc.driverAllowance)}
-            </div>
-          </div>
-          <div className="rounded-lg bg-slate-50 border border-slate-200 p-3">
-            <div className="text-[11px] text-slate-500">
-              Distance & Stops
-            </div>
-            <div className="text-lg font-bold text-slate-900 tabular-nums">
-              {calc.totalDistanceKm} km · {calc.estimatedFuelStops} stops
-            </div>
-          </div>
-        </div>
-
-        {/* Primary Controls */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm mb-3">
-          <label className="block">
-            <span className="text-xs font-medium text-slate-600">
-              Route Distance (km)
-            </span>
-            <input
-              type="number"
-              value={distanceKm}
-              onChange={(e) => setDistanceKm(Number(e.target.value))}
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5"
-            />
-          </label>
-          <label className="block">
-            <span className="text-xs font-medium text-slate-600">
-              Offered Freight (₹)
-            </span>
-            <input
-              type="number"
-              value={offeredFreight}
-              onChange={(e) => setOfferedFreight(Number(e.target.value))}
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5"
-            />
-          </label>
-          <label className="block">
-            <span className="text-xs font-medium text-slate-600">
-              Road / Terrain
-            </span>
-            <select
-              value={terrainType}
-              onChange={(e) => setTerrainType(e.target.value as TerrainType)}
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 bg-white"
-            >
-              <option value="highway">Highway (1.0x)</option>
-              <option value="mixed">Mixed State/NH (1.12x)</option>
-              <option value="ghat_hilly">Ghat / Hilly (1.28x)</option>
-            </select>
-          </label>
-        </div>
-
-        {/* Collapsible Secondary Assumptions */}
-        <Collapsible title="Advanced Fuel & Non-Hub Dry-Run Assumptions">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
-            <label className="block">
-              <span className="text-xs font-medium text-slate-600">
-                Non-Hub Dry-Run Buffer (km)
-              </span>
-              <input
-                type="number"
-                value={dryRunKm}
-                onChange={(e) => setDryRunKm(Number(e.target.value))}
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5"
-              />
-            </label>
-            <label className="block">
-              <span className="text-xs font-medium text-slate-600">
-                Truck Mileage (km/L)
-              </span>
-              <input
-                type="number"
-                step="0.1"
-                value={mileageKmpl}
-                onChange={(e) => setMileageKmpl(Number(e.target.value))}
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5"
-              />
-            </label>
-            <label className="block">
-              <span className="text-xs font-medium text-slate-600">
-                Diesel Price (₹/L)
-              </span>
-              <input
-                type="number"
-                value={fuelPrice}
-                onChange={(e) => setFuelPrice(Number(e.target.value))}
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5"
-              />
-            </label>
-          </div>
-        </Collapsible>
-      </div>
-
-      {/* Registered Fleet List */}
-      <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm">
-        <div className="flex items-center gap-2 mb-4">
-          <Truck className="w-5 h-5 text-slate-700" />
-          <h2 className="text-base font-semibold text-slate-900">
-            Registered Fleet & Drivers ({vehicles.length})
-          </h2>
-        </div>
-
-        <div className="divide-y divide-slate-100">
-          {vehicles.map((v) => {
-            const owner = orgMap.get(v.owner_org_id);
-            return (
-              <div
-                key={v.id}
-                className="py-3 flex flex-wrap items-center justify-between gap-3"
-              >
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono font-semibold text-sm text-slate-900">
-                      {v.rc_number}
-                    </span>
-                    <span className="text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-700">
-                      {v.vehicle_type} · {v.capacity_mt} MT
-                    </span>
-                    <span
-                      className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
-                        v.is_available
-                          ? "bg-emerald-100 text-emerald-800"
-                          : "bg-amber-100 text-amber-800"
-                      }`}
-                    >
-                      {v.is_available ? "Available" : "On Trip"}
-                    </span>
+          <div className="divide-y divide-slate-100">
+            {vehicles.map((v) => {
+              const owner = orgMap.get(v.owner_org_id);
+              return (
+                <div
+                  key={v.id}
+                  className="py-3 flex flex-wrap items-center justify-between gap-3"
+                >
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono font-semibold text-sm text-slate-900">
+                        {v.rc_number}
+                      </span>
+                      <span className="text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+                        {v.vehicle_type} · {v.capacity_mt} MT
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                          v.is_available
+                            ? "bg-emerald-100 text-emerald-800"
+                            : "bg-amber-100 text-amber-800"
+                        }`}
+                      >
+                        {v.is_available ? "Available" : "On Trip"}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      {owner?.company_name} · Driver: {v.driver_name} (
+                      {v.driver_phone}) · Base: {v.current_location} ·{" "}
+                      {v.mileage_kmpl} km/L
+                    </p>
                   </div>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    {owner?.company_name} · Driver: {v.driver_name} (
-                    {v.driver_phone}) · Base: {v.current_location} ·{" "}
-                    {v.mileage_kmpl} km/L
-                  </p>
+
+                  {isSupplyRole && (
+                    <ActionMenu
+                      compact
+                      items={[
+                        {
+                          label: v.is_available
+                            ? "Mark as On Trip"
+                            : "Mark as Available",
+                          onClick: () => toggleAvailability(v),
+                        },
+                      ]}
+                    />
+                  )}
                 </div>
-
-                {isSupplyRole && (
-                  <ActionMenu
-                    compact
-                    items={[
-                      {
-                        label: v.is_available
-                          ? "Mark as On Trip"
-                          : "Mark as Available",
-                        onClick: () => toggleAvailability(v),
-                      },
-                    ]}
-                  />
-                )}
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
-      </div>
+      )}
 
-      {/* Slide-Over Drawer: Register Truck */}
       <Drawer
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}

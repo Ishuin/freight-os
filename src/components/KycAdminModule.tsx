@@ -14,6 +14,7 @@ import {
   ModuleHeader,
   type MenuItem,
 } from "./ui/Primitives";
+import { KycTrustScannerAnimation } from "./ui/ModuleAnimations";
 
 interface Props {
   organizations: Organization[];
@@ -97,6 +98,13 @@ export function KycAdminModule({
             Onboard Partner
           </button>
         }
+      />
+
+      <KycTrustScannerAnimation
+        verifiedCount={
+          organizations.filter((o) => o.kyc_status === "verified").length
+        }
+        totalCount={organizations.length}
       />
 
       <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">

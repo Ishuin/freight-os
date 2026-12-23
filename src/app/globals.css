@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #f8fafc;
+  --foreground: #0f172a;
 }
 
 @theme inline {
@@ -12,15 +12,132 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+}
+
+@keyframes wheel-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes shocker-bounce {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-2.5px);
+  }
+}
+
+@keyframes shocker-bounce-hilly {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  25% {
+    transform: translateY(-4px) rotate(-1deg);
+  }
+  75% {
+    transform: translateY(1.5px) rotate(1deg);
+  }
+}
+
+@keyframes road-scroll {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -48;
+  }
+}
+
+@keyframes cargo-slide {
+  0% {
+    transform: translateX(-26px);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  55%, 80% {
+    transform: translateX(0px);
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(0px);
+    opacity: 0;
+  }
+}
+
+@keyframes route-dash {
+  from {
+    stroke-dashoffset: 32;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes scanner-sweep {
+  0%, 100% {
+    transform: translateY(0px);
+    opacity: 0.7;
+  }
+  50% {
+    transform: translateY(34px);
+    opacity: 1;
+  }
+}
+
+@keyframes truck-zoom-enter {
+  0% {
+    transform: scale(1.28);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.animate-wheel-spin {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: wheel-spin 0.9s linear infinite;
+}
+
+.animate-shocker-smooth {
+  animation: shocker-bounce 1.1s ease-in-out infinite;
+}
+
+.animate-shocker-hilly {
+  animation: shocker-bounce-hilly 0.75s ease-in-out infinite;
+}
+
+.animate-road-scroll {
+  animation: road-scroll 0.8s linear infinite;
+}
+
+.animate-cargo-slide {
+  animation: cargo-slide 3.2s ease-in-out infinite;
+}
+
+.animate-route-dash {
+  animation: route-dash 1.2s linear infinite;
+}
+
+.animate-scanner-sweep {
+  animation: scanner-sweep 2.4s ease-in-out infinite;
+}
+
+.animate-truck-zoom {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: truck-zoom-enter 0.8s ease-out forwards;
 }

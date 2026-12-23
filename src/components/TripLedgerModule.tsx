@@ -25,6 +25,7 @@ import {
   ModuleHeader,
   PropagationStepper,
 } from "./ui/Primitives";
+import { CorridorMapAnimation } from "./ui/ModuleAnimations";
 
 interface Props {
   trips: Trip[];
@@ -44,6 +45,9 @@ export function TripLedgerModule({
   onNotify,
 }: Props) {
   const [selectedTripId, setSelectedTripId] = useState<string | null>(null);
+  const [focusedTripId, setFocusedTripId] = useState<string | null>(
+    trips[0]?.id ?? null
+  );
   const [lrInput, setLrInput] = useState("");
   const [ewayInput, setEwayInput] = useState("");
   const [deductionAmt, setDeductionAmt] = useState(0);
@@ -70,6 +74,10 @@ export function TripLedgerModule({
     ? loadMap.get(selectedTrip.load_id) ?? null
     : null;
 
+  const mapTrip =
+    trips.find((t) => t.id === (selectedTripId ?? focusedTripId)) ?? trips[0];
+  const mapLoad = mapTrip ? loadMap.get(mapTrip.load_id) : null;
+
   const totals = useMemo(() => {
     return ledgers.reduce(
       (acc, l) => {
@@ -89,6 +97,7 @@ export function TripLedgerModule({
     setEwayInput("");
     setDeductionAmt(0);
     setDeductionNotes("");
+    setFocusedTripId(trip.id);
     setSelectedTripId(trip.id);
   }
 
@@ -235,53 +244,62 @@ export function TripLedgerModule({
       <ModuleHeader
         pillar="Module A · Execution & Settlement"
         title="Trip Propagation Vault & Monthly P&L"
-        purpose="Click any trip to advance its 5-stage lifecycle (Allotted → Loaded → In-Transit → Delivered → Settled) and reconcile payouts."
+        purpose="Track live inter-city corridor progression and click any trip to advance its 5-stage settlement lifecycle."
         primaryAction={
           <button
             onClick={exportCsv}
             className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white border border-slate-300 text-slate-800 text-xs font-semibold hover:bg-slate-50 shadow-sm"
           >
             <Download className="w-4 h-4" />
-            Export P&L (CSV)
+            Export P&amp;L (CSV)
           </button>
         }
       />
 
-      {/* Monthly P&L KPIs */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-6">
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <div className="text-xs text-slate-500">Gross Freight</div>
-          <div className="text-lg font-bold text-slate-900 mt-1 tabular-nums">
+      {/* Zoomed-Out Corridor Map Animation */}
+      {mapTrip && (
+        <CorridorMapAnimation
+          origin={mapLoad?.origin ?? "Origin Hub"}
+          destination={mapLoad?.destination ?? "Destination"}
+          status={mapTrip.status}
+        />
+      )}
+
+      {/* Sleek Unified P&L Summary Bar */}
+      <div className="grid grid-cols-2 lg:grid-cols-5 divide-y lg:divide-y-0 lg:divide-x divide-slate-200 bg-white border border-slate-200 rounded-xl shadow-sm mb-6">
+        <div className="p-3.5">
+          <div className="text-[11px] text-slate-500">Gross Freight</div>
+          <div className="text-base font-bold text-slate-900 mt-0.5 tabular-nums">
             {formatINR(totals.gross)}
           </div>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <div className="text-xs text-slate-500">80% Advances Paid</div>
-          <div className="text-lg font-bold text-emerald-700 mt-1 tabular-nums">
+        <div className="p-3.5">
+          <div className="text-[11px] text-slate-500">80% Advances Paid</div>
+          <div className="text-base font-bold text-emerald-700 mt-0.5 tabular-nums">
             {formatINR(totals.advPaid)}
           </div>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <div className="text-xs text-slate-500">POD Deductions</div>
-          <div className="text-lg font-bold text-rose-600 mt-1 tabular-nums">
+        <div className="p-3.5">
+          <div className="text-[11px] text-slate-500">POD Deductions</div>
+          <div className="text-base font-bold text-rose-600 mt-0.5 tabular-nums">
             {formatINR(totals.deductions)}
           </div>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <div className="text-xs text-slate-500">Net to Fleet</div>
-          <div className="text-lg font-bold text-slate-900 mt-1 tabular-nums">
+        <div className="p-3.5">
+          <div className="text-[11px] text-slate-500">Net to Fleet</div>
+          <div className="text-base font-bold text-slate-900 mt-0.5 tabular-nums">
             {formatINR(totals.netToFleet)}
           </div>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <div className="text-xs text-slate-500">Bridge Fees</div>
-          <div className="text-lg font-bold text-amber-700 mt-1 tabular-nums">
+        <div className="p-3.5">
+          <div className="text-[11px] text-slate-500">Bridge Fees</div>
+          <div className="text-base font-bold text-amber-700 mt-0.5 tabular-nums">
             {formatINR(totals.platformFees)}
           </div>
         </div>
       </div>
 
-      {/* Interactive Trip Cards with Visual 5-Stage Stepper */}
+      {/* Interactive Trip Cards */}
       <div className="space-y-3">
         {trips.map((trip) => {
           const load = loadMap.get(trip.load_id);
@@ -295,6 +313,7 @@ export function TripLedgerModule({
           return (
             <div
               key={trip.id}
+              onMouseEnter={() => setFocusedTripId(trip.id)}
               onClick={() => openTripDrawer(trip)}
               className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm hover:border-amber-400 transition cursor-pointer space-y-4"
             >
@@ -325,7 +344,7 @@ export function TripLedgerModule({
                       {formatINR(ledger.gross_freight)}
                     </div>
                     <div className="text-[11px] text-amber-700 font-medium">
-                      Click to manage stage →
+                      Manage stage →
                     </div>
                   </div>
                 )}
@@ -356,7 +375,6 @@ export function TripLedgerModule({
           <div className="space-y-5 text-sm">
             <PropagationStepper currentStatus={selectedTrip.status} />
 
-            {/* Document Vault Status */}
             <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-2 text-xs">
               <div className="font-semibold text-slate-700">Document Vault</div>
               <div className="flex justify-between">
@@ -377,7 +395,7 @@ export function TripLedgerModule({
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-500 flex items-center gap-1">
-                  <CheckCircle2 className="w-3.5 h-3.5" /> POD (Front & Back)
+                  <CheckCircle2 className="w-3.5 h-3.5" /> POD (Front &amp; Back)
                 </span>
                 <span className="font-medium text-slate-900">
                   {selectedTrip.pod_front_uploaded ? "Uploaded ✓" : "Pending"}
@@ -385,7 +403,6 @@ export function TripLedgerModule({
               </div>
             </div>
 
-            {/* Ledger Breakdown */}
             {selectedLedger && (
               <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-1.5 text-xs">
                 <div className="font-semibold text-slate-700 mb-1">
@@ -420,7 +437,6 @@ export function TripLedgerModule({
               </div>
             )}
 
-            {/* Single Contextual Next Step Action */}
             <div className="pt-2 border-t border-slate-200 space-y-3">
               <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                 Next Required Action
@@ -444,7 +460,7 @@ export function TripLedgerModule({
                     onClick={() => handleUploadDispatchDocs(selectedTrip)}
                     className="w-full py-2.5 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800"
                   >
-                    Upload LR & E-Way Bill → Move to Loaded
+                    Upload LR &amp; E-Way Bill → Move to Loaded
                   </button>
                 </div>
               )}
@@ -483,7 +499,7 @@ export function TripLedgerModule({
                     onClick={() => handleUploadPod(selectedTrip, selectedLedger)}
                     className="w-full py-2.5 rounded-xl bg-amber-600 text-white text-xs font-semibold hover:bg-amber-700"
                   >
-                    Upload POD (Front & Back) → Delivered
+                    Upload POD (Front &amp; Back) → Delivered
                   </button>
                 </div>
               )}
@@ -505,7 +521,7 @@ export function TripLedgerModule({
 
               {selectedTrip.status === "settled" && (
                 <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold text-center">
-                  Trip Complete & Reconciled in Monthly P&L ✓
+                  Trip Complete &amp; Reconciled in Monthly P&amp;L ✓
                 </div>
               )}
             </div>

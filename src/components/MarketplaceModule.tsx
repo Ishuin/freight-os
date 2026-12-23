@@ -31,6 +31,7 @@ import {
   ModuleHeader,
   type MenuItem,
 } from "./ui/Primitives";
+import { MarketplaceLoadingScene } from "./ui/ModuleAnimations";
 
 interface Props {
   loads: Load[];
@@ -62,12 +63,10 @@ export function MarketplaceModule({
     activeOrg.role === "aggregator" ||
     activeOrg.role === "admin";
 
-  // Drawers
   const [postDrawerOpen, setPostDrawerOpen] = useState(false);
   const [bidLoad, setBidLoad] = useState<Load | null>(null);
   const [inspectLoad, setInspectLoad] = useState<Load | null>(null);
 
-  // Post Load Form (inside Drawer)
   const [origin, setOrigin] = useState("Mumbai");
   const [destination, setDestination] = useState("Ayodhya");
   const [vehicleType, setVehicleType] = useState("16-Wheeler Multi-Axle");
@@ -80,13 +79,11 @@ export function MarketplaceModule({
   );
   const [posting, setPosting] = useState(false);
 
-  // Search & Filters
   const [aiQuery, setAiQuery] = useState("");
   const [filterOrigin, setFilterOrigin] = useState("");
   const [filterDest, setFilterDest] = useState("");
   const [onlyOpen, setOnlyOpen] = useState(false);
 
-  // Bid Form (inside Drawer)
   const [bidAmount, setBidAmount] = useState(95000);
   const [bidDryRun, setBidDryRun] = useState(false);
   const [submittingBid, setSubmittingBid] = useState(false);
@@ -95,12 +92,10 @@ export function MarketplaceModule({
     () => new Map(organizations.map((o) => [o.id, o])),
     [organizations]
   );
-
   const tripByLoadId = useMemo(
     () => new Map(trips.map((t) => [t.load_id, t])),
     [trips]
   );
-
   const parsedAi = useMemo(
     () => parseNaturalLanguageLoadQuery(aiQuery),
     [aiQuery]
@@ -283,12 +278,12 @@ export function MarketplaceModule({
   }
 
   return (
-    <div>
+    <div className="space-y-5">
       <ModuleHeader
         pillar="Module A · Freight Exchange"
         title="Spot Freight Marketplace & Bidding"
-        purpose="Match verified shippers with fleet owners using AI natural-language search, competitive bidding, and direct trip propagation."
-        roleHint={`Viewing as ${activeOrg.role.toUpperCase()}`}
+        purpose="Match verified shippers with fleet owners using AI natural-language search and direct trip propagation."
+        roleHint={`${activeOrg.role.toUpperCase()} View`}
         primaryAction={
           isDemandRole ? (
             <button
@@ -302,43 +297,77 @@ export function MarketplaceModule({
         }
       />
 
-      {/* Search & Collapsible Filters */}
-      <div className="space-y-3 mb-6">
-        <div className="bg-white border border-slate-200 rounded-xl p-3 shadow-sm flex items-center gap-3">
-          <Sparkles className="w-4 h-4 text-amber-600 shrink-0 ml-1" />
-          <div className="relative flex-1">
-            <Search className="w-4 h-4 text-slate-400 absolute left-2.5 top-2" />
+      <MarketplaceLoadingScene
+        activeLoadsCount={
+          loads.filter((l) => l.status === "open" || l.status === "bidding")
+            .length
+        }
+        biddingCount={bids.filter((b) => b.status === "pending").length}
+      />
+
+      {/* AI Search Command Bar */}
+      <div className="space-y-2.5">
+        <div className="bg-white border border-slate-200 rounded-xl p-2.5 shadow-sm flex flex-wrap items-center gap-2">
+          <div className="relative flex-1 min-w-[220px]">
+            <Sparkles className="w-4 h-4 text-amber-500 absolute left-3 top-2.5" />
             <input
               value={aiQuery}
               onChange={(e) => setAiQuery(e.target.value)}
-              placeholder='AI Search: "30MT load from Ayodhya to Chennai" or "16-wheeler Mumbai to Pune"'
-              className="w-full pl-8 pr-3 py-1.5 text-sm rounded-lg bg-slate-50 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-500"
+              placeholder='Ask AI: "30MT load from Ayodhya to Chennai" or "16-wheeler Mumbai to Pune"'
+              className="w-full pl-9 pr-3 py-2 text-sm rounded-lg bg-slate-50 focus:outline-none focus:ring-2 focus:ring-amber-500"
             />
           </div>
-          <label className="hidden sm:inline-flex items-center gap-1.5 text-xs text-slate-600 pr-2 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={onlyOpen}
-              onChange={(e) => setOnlyOpen(e.target.checked)}
-            />
-            Open Only
-          </label>
+          <div className="flex items-center gap-1.5 text-[11px]">
+            {["30MT Ayodhya to Chennai", "16-wheeler Mumbai to Ayodhya"].map(
+              (chip) => (
+                <button
+                  key={chip}
+                  type="button"
+                  onClick={() => setAiQuery(chip)}
+                  className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 font-medium hidden sm:inline-block"
+                >
+                  {chip}
+                </button>
+              )
+            )}
+            {aiQuery && (
+              <button
+                type="button"
+                onClick={() => setAiQuery("")}
+                className="px-2 py-1 rounded-lg text-slate-500 hover:text-slate-800"
+              >
+                <Search className="w-3.5 h-3.5 inline mr-1" />
+                Reset
+              </button>
+            )}
+          </div>
         </div>
 
-        <Collapsible title="Route Filters & Verified Fleet Directory" badge={`${vehicles.filter((v) => v.is_available).length} trucks ready`}>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+        <Collapsible
+          title="Route Filters & Verified Fleet Directory"
+          badge={`${vehicles.filter((v) => v.is_available).length} ready`}
+        >
+          <div className="flex flex-wrap items-center gap-3 mb-3">
             <input
               value={filterOrigin}
               onChange={(e) => setFilterOrigin(e.target.value)}
-              placeholder="Filter Origin (e.g. Ayodhya)"
+              placeholder="Origin City"
               className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs"
             />
             <input
               value={filterDest}
               onChange={(e) => setFilterDest(e.target.value)}
-              placeholder="Filter Destination (e.g. Chennai)"
+              placeholder="Destination City"
               className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs"
             />
+            <label className="inline-flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={onlyOpen}
+                onChange={(e) => setOnlyOpen(e.target.checked)}
+              />
+              Open Loads Only
+            </label>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             {vehicles
@@ -355,7 +384,8 @@ export function MarketplaceModule({
                       <BadgeCheck className="w-3.5 h-3.5 text-emerald-600" />
                     </div>
                     <div className="text-slate-500 mt-0.5">
-                      {v.vehicle_type} · {v.capacity_mt} MT · {v.current_location}
+                      {v.vehicle_type} · {v.capacity_mt} MT ·{" "}
+                      {v.current_location}
                     </div>
                   </div>
                 );
@@ -364,8 +394,8 @@ export function MarketplaceModule({
         </Collapsible>
       </div>
 
-      {/* Clean Interactive Load Cards */}
-      <div className="space-y-3">
+      {/* Clean Load List */}
+      <div className="bg-white border border-slate-200 rounded-xl shadow-sm divide-y divide-slate-100">
         {filteredLoads.map((load) => {
           const shipper = orgMap.get(load.shipper_org_id);
           const loadBids = bids.filter((b) => b.load_id === load.id);
@@ -388,15 +418,9 @@ export function MarketplaceModule({
           }
           if (linkedTrip) {
             menuItems.push({
-              label: `Track Propagation (${linkedTrip.status})`,
+              label: `Track Trip (${linkedTrip.status.replace("_", " ")})`,
               onClick: onOpenTripVault,
               tone: "primary",
-            });
-          }
-          if (!isDemandRole && isOpen) {
-            menuItems.push({
-              label: "Post Similar Load (Shipper)",
-              onClick: () => setPostDrawerOpen(true),
             });
           }
 
@@ -406,58 +430,39 @@ export function MarketplaceModule({
               onClick={() =>
                 linkedTrip ? onOpenTripVault() : setInspectLoad(load)
               }
-              className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm hover:border-slate-300 transition cursor-pointer flex flex-wrap items-center justify-between gap-4"
+              className="p-4 hover:bg-slate-50/80 transition cursor-pointer flex flex-wrap items-center justify-between gap-4"
             >
               <div className="min-w-[240px] flex-1">
                 <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
                   <span>{load.origin}</span>
                   <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
                   <span>{load.destination}</span>
-                  <span
-                    className={`ml-1 text-[11px] font-semibold px-2 py-0.5 rounded-full capitalize ${
-                      isOpen
-                        ? "bg-amber-100 text-amber-800"
-                        : "bg-emerald-100 text-emerald-800"
-                    }`}
-                  >
-                    {load.status}
+                  <span className="inline-flex items-center gap-1.5 ml-2 text-[11px] font-medium text-slate-600">
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full ${
+                        linkedTrip
+                          ? "bg-emerald-500"
+                          : loadBids.length > 0
+                            ? "bg-amber-500"
+                            : "bg-slate-400"
+                      }`}
+                    />
+                    {linkedTrip
+                      ? `Trip: ${linkedTrip.status.replace("_", " ")}`
+                      : loadBids.length > 0
+                        ? `${loadBids.length} Bid${loadBids.length > 1 ? "s" : ""}`
+                        : "Open"}
                   </span>
                 </div>
                 <p className="text-xs text-slate-500 mt-1">
                   {shipper?.company_name} · {load.vehicle_type} ·{" "}
-                  {load.capacity_mt} MT · {load.distance_km} km (
-                  {load.terrain_type})
+                  {load.capacity_mt} MT · {load.distance_km} km
                 </p>
-                {/* Clear Propagation Trail */}
-                <div className="mt-2 flex items-center gap-1.5 text-[11px] text-slate-500">
-                  <span className="font-medium text-slate-700">
-                    Propagation:
-                  </span>
-                  <span>Posted</span>
-                  <span>→</span>
-                  <span
-                    className={
-                      loadBids.length > 0 ? "text-amber-700 font-medium" : ""
-                    }
-                  >
-                    {loadBids.length} Bid{loadBids.length === 1 ? "" : "s"}
-                  </span>
-                  <span>→</span>
-                  <span
-                    className={
-                      linkedTrip ? "text-emerald-700 font-semibold" : ""
-                    }
-                  >
-                    {linkedTrip
-                      ? `Trip ${linkedTrip.status.replace("_", " ")}`
-                      : "Awaiting Award"}
-                  </span>
-                </div>
               </div>
 
               <div className="flex items-center gap-4">
                 <div className="text-right">
-                  <div className="text-base font-bold text-slate-900 tabular-nums">
+                  <div className="text-sm font-bold text-slate-900 tabular-nums">
                     {formatINR(load.indicative_rate)}
                   </div>
                   <div className="text-[11px] text-slate-500">
@@ -466,14 +471,14 @@ export function MarketplaceModule({
                       : "30–45d Credit"}
                   </div>
                 </div>
-                <ActionMenu items={menuItems} />
+                <ActionMenu compact items={menuItems} />
               </div>
             </div>
           );
         })}
       </div>
 
-      {/* Drawer 1: Post Spot Load (Demand) */}
+      {/* Drawers */}
       <Drawer
         open={postDrawerOpen}
         onClose={() => setPostDrawerOpen(false)}
@@ -600,7 +605,6 @@ export function MarketplaceModule({
         </form>
       </Drawer>
 
-      {/* Drawer 2: Place Bid (Supply) */}
       <Drawer
         open={Boolean(bidLoad)}
         onClose={() => setBidLoad(null)}
@@ -640,8 +644,7 @@ export function MarketplaceModule({
               <span>
                 <strong>Add +₹10,000 Non-Hub Dry-Run Buffer (125 km)</strong>
                 <span className="block text-slate-500 mt-0.5">
-                  Use when unloading at a low-return-load hub (e.g. North-East /
-                  Siliguri).
+                  Use when unloading at a low-return-load hub.
                 </span>
               </span>
             </label>
@@ -657,7 +660,6 @@ export function MarketplaceModule({
         )}
       </Drawer>
 
-      {/* Drawer 3: Inspect Bids & Approve */}
       <Drawer
         open={Boolean(inspectLoad)}
         onClose={() => setInspectLoad(null)}
@@ -671,9 +673,21 @@ export function MarketplaceModule({
         {inspectLoad && (
           <div className="space-y-3">
             {bids.filter((b) => b.load_id === inspectLoad.id).length === 0 ? (
-              <p className="text-sm text-slate-500">
-                No bids submitted yet for this load.
-              </p>
+              <div className="text-sm text-slate-500 space-y-3">
+                <p>No bids submitted yet for this load.</p>
+                {isSupplyRole && (
+                  <button
+                    onClick={() => {
+                      const target = inspectLoad;
+                      setInspectLoad(null);
+                      openBidDrawer(target);
+                    }}
+                    className="w-full py-2 rounded-xl bg-amber-600 text-white text-xs font-semibold hover:bg-amber-700"
+                  >
+                    Place First Bid
+                  </button>
+                )}
+              </div>
             ) : (
               bids
                 .filter((b) => b.load_id === inspectLoad.id)
@@ -705,7 +719,7 @@ export function MarketplaceModule({
                           onClick={() => handleApproveBid(inspectLoad, bid)}
                           className="w-full py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700"
                         >
-                          Approve & Propagate to Trip Vault
+                          Approve &amp; Propagate to Trip Vault
                         </button>
                       ) : (
                         <div className="text-xs font-semibold text-emerald-700 capitalize">
