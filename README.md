@@ -1,36 +1,33 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# FreightOS — Indian Logistics Marketplace, Fleet Utility & Enterprise TMS
 
-## Getting Started
+A full-stack, Supabase-backed logistics platform built with **Next.js 16 (App Router)**, **TypeScript**, **Tailwind CSS**, and **Supabase PostgreSQL**.
 
-First, run the development server:
+## Modules Implemented
+
+1. **Two-Sided Freight Marketplace (`MarketplaceModule`)**
+   - **Demand Side (Shippers):** Post spot loads (Origin, Destination, Vehicle Type, Tonnage MT, Terrain, Distance, Spot 80/20 vs. 30–45d Credit), view verified fleets, and approve incoming bids to allot trips.
+   - **Supply Side (Fleet Owners & Aggregators):** AI natural-language load search (e.g., `"30MT load from Ayodhya to Chennai"`), return-load filtering, and bidding with optional **non-hub dry-run buffer** (+125 km).
+2. **Fleet Utility & AI Fuel Calculator (`FleetUtilityModule`)**
+   - Interactive **Trip Profitability & Fuel Calculator** accounting for distance, terrain multipliers (`highway` 1.0x, `mixed` 1.12x, `ghat_hilly` 1.28x), dry-run buffer, diesel stops, tolls, and driver allowance.
+   - **Fleet & Driver Registry** synced with Supabase.
+3. **Trip Vault & Settlement Ledger (`TripLedgerModule`)**
+   - Full trip lifecycle: `Allotted` → `Loaded (LR & E-Way Bill)` → `In Transit (80% Advance)` → `Delivered (POD Front/Back + Shortage Deductions)` → `Settled (20% Balance)`.
+   - **Aggregator Credit-Bridge:** Supports 30–45 day enterprise credit contracts bridged by an aggregator (80% upfront advance, aggregator margin, and 1–2% platform fee).
+   - **Monthly P&L Ledger** with CSV export.
+4. **Enterprise TMS (`EnterpriseTmsModule`)**
+   - Lane-based RFQ tendering (`Mumbai → Pune`, `Mumbai → Nagpur`, `Mumbai → Nashik`, `Mumbai → Hyderabad`), L1 transporter selection, and one-click **Auto-Dispatch & E-Way Bill** generation.
+5. **KYC & Trust Admin (`KycAdminModule`)**
+   - Dual-side KYC verification queue (PAN, TIN/GST) and partner onboarding.
+
+## Local Development & Testing
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cp .env.example .env.local
+# Fill in NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY
+
+npm install
+npm test        # Run Vitest unit tests
+npm run lint    # Run ESLint
+npm run build   # Production build
+npm run dev     # Start local dev server
 ```
-
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
