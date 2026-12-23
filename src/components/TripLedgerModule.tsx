@@ -20,6 +20,11 @@ import {
   formatINR,
   generateDocCode,
 } from "@/lib/logistics";
+import {
+  Drawer,
+  ModuleHeader,
+  PropagationStepper,
+} from "./ui/Primitives";
 
 interface Props {
   trips: Trip[];
@@ -38,11 +43,11 @@ export function TripLedgerModule({
   onRefresh,
   onNotify,
 }: Props) {
-  const [lrInputs, setLrInputs] = useState<Record<string, string>>({});
-  const [ewayInputs, setEwayInputs] = useState<Record<string, string>>({});
-  const [deductionInputs, setDeductionInputs] = useState<
-    Record<string, { amount: number; notes: string }>
-  >({});
+  const [selectedTripId, setSelectedTripId] = useState<string | null>(null);
+  const [lrInput, setLrInput] = useState("");
+  const [ewayInput, setEwayInput] = useState("");
+  const [deductionAmt, setDeductionAmt] = useState(0);
+  const [deductionNotes, setDeductionNotes] = useState("");
 
   const orgMap = useMemo(
     () => new Map(organizations.map((o) => [o.id, o])),
@@ -56,6 +61,14 @@ export function TripLedgerModule({
     () => new Map(ledgers.map((l) => [l.trip_id, l])),
     [ledgers]
   );
+
+  const selectedTrip = trips.find((t) => t.id === selectedTripId) ?? null;
+  const selectedLedger = selectedTrip
+    ? ledgerByTrip.get(selectedTrip.id) ?? null
+    : null;
+  const selectedLoad = selectedTrip
+    ? loadMap.get(selectedTrip.load_id) ?? null
+    : null;
 
   const totals = useMemo(() => {
     return ledgers.reduce(
@@ -71,9 +84,17 @@ export function TripLedgerModule({
     );
   }, [ledgers]);
 
+  function openTripDrawer(trip: Trip) {
+    setLrInput("");
+    setEwayInput("");
+    setDeductionAmt(0);
+    setDeductionNotes("");
+    setSelectedTripId(trip.id);
+  }
+
   async function handleUploadDispatchDocs(trip: Trip) {
-    const lr = lrInputs[trip.id]?.trim() || generateDocCode("LR-2026", 4);
-    const eway = ewayInputs[trip.id]?.trim() || generateDocCode("EWB", 10);
+    const lr = lrInput.trim() || generateDocCode("LR-2026", 4);
+    const eway = ewayInput.trim() || generateDocCode("EWB", 10);
 
     const { error } = await supabase
       .from("trips")
@@ -90,7 +111,7 @@ export function TripLedgerModule({
       onNotify(`Upload error: ${error.message}`);
       return;
     }
-    onNotify(`LR (${lr}) & E-Way Bill (${eway}) uploaded.`);
+    onNotify(`LR (${lr}) & E-Way (${eway}) uploaded → Stage: Loaded.`);
     await onRefresh();
   }
 
@@ -109,16 +130,15 @@ export function TripLedgerModule({
       .eq("id", trip.id);
 
     onNotify(
-      `80% Advance (${formatINR(ledger.advance_80_amount)}) disbursed. Trip In-Transit.`
+      `80% Advance (${formatINR(ledger.advance_80_amount)}) disbursed → Stage: In Transit.`
     );
     await onRefresh();
   }
 
   async function handleUploadPod(trip: Trip, ledger: SettlementLedger) {
-    const ded = deductionInputs[trip.id] ?? { amount: 0, notes: "" };
     const breakdown = calculateSettlementBreakdown({
       grossFreight: ledger.gross_freight,
-      shortageDeduction: ded.amount,
+      shortageDeduction: deductionAmt,
       isAggregatorBridged: Boolean(trip.aggregator_org_id),
       aggregatorMarginPct: ledger.aggregator_margin_pct,
     });
@@ -128,8 +148,8 @@ export function TripLedgerModule({
       .update({
         pod_front_uploaded: true,
         pod_back_uploaded: true,
-        shortage_notes: ded.notes || "Clean POD — no shortages",
-        shortage_deduction: ded.amount,
+        shortage_notes: deductionNotes || "Clean POD — no shortages",
+        shortage_deduction: deductionAmt,
         status: "delivered",
       })
       .eq("id", trip.id);
@@ -143,7 +163,7 @@ export function TripLedgerModule({
       })
       .eq("id", ledger.id);
 
-    onNotify("POD (Front & Back) uploaded and deductions reconciled.");
+    onNotify("POD (Front & Back) uploaded → Stage: Delivered.");
     await onRefresh();
   }
 
@@ -162,7 +182,7 @@ export function TripLedgerModule({
       .eq("id", trip.id);
 
     onNotify(
-      `Final 20% POD Balance (${formatINR(ledger.balance_20_amount)}) settled.`
+      `20% POD Balance (${formatINR(ledger.balance_20_amount)}) settled → Stage: Settled.`
     );
     await onRefresh();
   }
@@ -211,52 +231,58 @@ export function TripLedgerModule({
   }
 
   return (
-    <div className="space-y-6">
+    <div>
+      <ModuleHeader
+        pillar="Module A · Execution & Settlement"
+        title="Trip Propagation Vault & Monthly P&L"
+        purpose="Click any trip to advance its 5-stage lifecycle (Allotted → Loaded → In-Transit → Delivered → Settled) and reconcile payouts."
+        primaryAction={
+          <button
+            onClick={exportCsv}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white border border-slate-300 text-slate-800 text-xs font-semibold hover:bg-slate-50 shadow-sm"
+          >
+            <Download className="w-4 h-4" />
+            Export P&L (CSV)
+          </button>
+        }
+      />
+
       {/* Monthly P&L KPIs */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-6">
         <div className="bg-white border border-slate-200 rounded-xl p-4">
           <div className="text-xs text-slate-500">Gross Freight</div>
-          <div className="text-xl font-bold text-slate-900 mt-1">
+          <div className="text-lg font-bold text-slate-900 mt-1 tabular-nums">
             {formatINR(totals.gross)}
           </div>
         </div>
         <div className="bg-white border border-slate-200 rounded-xl p-4">
           <div className="text-xs text-slate-500">80% Advances Paid</div>
-          <div className="text-xl font-bold text-emerald-700 mt-1">
+          <div className="text-lg font-bold text-emerald-700 mt-1 tabular-nums">
             {formatINR(totals.advPaid)}
           </div>
         </div>
         <div className="bg-white border border-slate-200 rounded-xl p-4">
           <div className="text-xs text-slate-500">POD Deductions</div>
-          <div className="text-xl font-bold text-rose-600 mt-1">
+          <div className="text-lg font-bold text-rose-600 mt-1 tabular-nums">
             {formatINR(totals.deductions)}
           </div>
         </div>
         <div className="bg-white border border-slate-200 rounded-xl p-4">
           <div className="text-xs text-slate-500">Net to Fleet</div>
-          <div className="text-xl font-bold text-slate-900 mt-1">
+          <div className="text-lg font-bold text-slate-900 mt-1 tabular-nums">
             {formatINR(totals.netToFleet)}
           </div>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-4 flex items-center justify-between">
-          <div>
-            <div className="text-xs text-slate-500">Bridge Fees</div>
-            <div className="text-xl font-bold text-amber-700 mt-1">
-              {formatINR(totals.platformFees)}
-            </div>
+        <div className="bg-white border border-slate-200 rounded-xl p-4">
+          <div className="text-xs text-slate-500">Bridge Fees</div>
+          <div className="text-lg font-bold text-amber-700 mt-1 tabular-nums">
+            {formatINR(totals.platformFees)}
           </div>
-          <button
-            onClick={exportCsv}
-            className="p-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700"
-            title="Download Monthly P&L CSV"
-          >
-            <Download className="w-4 h-4" />
-          </button>
         </div>
       </div>
 
-      {/* Active Trips Vault */}
-      <div className="space-y-4">
+      {/* Interactive Trip Cards with Visual 5-Stage Stepper */}
+      <div className="space-y-3">
         {trips.map((trip) => {
           const load = loadMap.get(trip.load_id);
           const shipper = orgMap.get(trip.shipper_org_id);
@@ -265,190 +291,227 @@ export function TripLedgerModule({
             ? orgMap.get(trip.aggregator_org_id)
             : null;
           const ledger = ledgerByTrip.get(trip.id);
-          const ded = deductionInputs[trip.id] ?? { amount: 0, notes: "" };
 
           return (
             <div
               key={trip.id}
-              className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm"
+              onClick={() => openTripDrawer(trip)}
+              className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm hover:border-amber-400 transition cursor-pointer space-y-4"
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <div className="flex items-center gap-2">
                     <Truck className="w-4 h-4 text-slate-700" />
-                    <span className="font-bold text-slate-900">
+                    <span className="font-bold text-sm text-slate-900">
                       {load
                         ? `${load.origin} → ${load.destination}`
                         : "Contracted Trip"}
                     </span>
-                    <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-900 text-white uppercase">
-                      {trip.status.replace("_", " ")}
-                    </span>
                     {aggregator && (
-                      <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800">
-                        Credit Bridged by {aggregator.company_name}
+                      <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-100 text-amber-800">
+                        Credit-Bridged ({aggregator.company_name})
                       </span>
                     )}
                   </div>
-                  <p className="text-xs text-slate-500 mt-1">
-                    Shipper: {shipper?.company_name} · Fleet:{" "}
-                    {supplier?.company_name} · Truck:{" "}
-                    <span className="font-mono">{trip.rc_number}</span> · Driver:{" "}
-                    {trip.driver_name} ({trip.driver_phone})
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    {shipper?.company_name} → {supplier?.company_name} ·{" "}
+                    <span className="font-mono">{trip.rc_number}</span>
                   </p>
                 </div>
 
                 {ledger && (
-                  <div className="text-right text-xs">
-                    <div className="text-sm font-bold text-slate-900">
-                      Gross: {formatINR(ledger.gross_freight)}
+                  <div className="text-right">
+                    <div className="text-sm font-bold text-slate-900 tabular-nums">
+                      {formatINR(ledger.gross_freight)}
                     </div>
-                    <div className="text-slate-500">
-                      80% Adv: {formatINR(ledger.advance_80_amount)} (
-                      {ledger.advance_80_paid ? "Paid ✓" : "Pending"}) · 20%
-                      Bal: {formatINR(ledger.balance_20_amount)} (
-                      {ledger.balance_20_paid ? "Settled ✓" : "Pending"})
+                    <div className="text-[11px] text-amber-700 font-medium">
+                      Click to manage stage →
                     </div>
                   </div>
                 )}
               </div>
 
-              {/* Document Badges */}
-              <div className="mt-3 flex flex-wrap gap-2 text-xs">
-                <span
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded border ${
-                    trip.lr_uploaded
-                      ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-                      : "bg-slate-50 border-slate-200 text-slate-500"
-                  }`}
-                >
-                  <FileText className="w-3.5 h-3.5" />
-                  LR: {trip.lr_number ?? "Pending"}
-                </span>
-                <span
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded border ${
-                    trip.eway_bill_uploaded
-                      ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-                      : "bg-slate-50 border-slate-200 text-slate-500"
-                  }`}
-                >
-                  <FileText className="w-3.5 h-3.5" />
-                  E-Way: {trip.eway_bill_number ?? "Pending"}
-                </span>
-                <span
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded border ${
-                    trip.pod_front_uploaded && trip.pod_back_uploaded
-                      ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-                      : "bg-slate-50 border-slate-200 text-slate-500"
-                  }`}
-                >
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  POD (Front/Back):{" "}
-                  {trip.pod_front_uploaded ? "Uploaded ✓" : "Pending"}
-                </span>
-              </div>
-
-              {/* Step Actions */}
-              <div className="mt-4 pt-3 border-t border-slate-100 flex flex-wrap items-center gap-3 text-xs">
-                {trip.status === "allotted" && (
-                  <>
-                    <input
-                      placeholder="LR Number (auto if blank)"
-                      value={lrInputs[trip.id] ?? ""}
-                      onChange={(e) =>
-                        setLrInputs((p) => ({ ...p, [trip.id]: e.target.value }))
-                      }
-                      className="rounded-lg border border-slate-300 px-2.5 py-1.5"
-                    />
-                    <input
-                      placeholder="E-Way Bill No (auto if blank)"
-                      value={ewayInputs[trip.id] ?? ""}
-                      onChange={(e) =>
-                        setEwayInputs((p) => ({
-                          ...p,
-                          [trip.id]: e.target.value,
-                        }))
-                      }
-                      className="rounded-lg border border-slate-300 px-2.5 py-1.5"
-                    />
-                    <button
-                      onClick={() => handleUploadDispatchDocs(trip)}
-                      className="px-3 py-1.5 rounded-lg bg-slate-900 text-white font-medium hover:bg-slate-800"
-                    >
-                      Upload LR & E-Way Bill
-                    </button>
-                  </>
-                )}
-
-                {trip.status === "loaded" && ledger && !ledger.advance_80_paid && (
-                  <button
-                    onClick={() => handlePayAdvance80(trip, ledger)}
-                    className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-lg bg-emerald-600 text-white font-semibold hover:bg-emerald-700"
-                  >
-                    <IndianRupee className="w-3.5 h-3.5" /> Disburse 80% Advance (
-                    {formatINR(ledger.advance_80_amount)})
-                  </button>
-                )}
-
-                {trip.status === "in_transit" && ledger && (
-                  <>
-                    <input
-                      type="number"
-                      placeholder="Shortage Deduction (₹)"
-                      value={ded.amount || ""}
-                      onChange={(e) =>
-                        setDeductionInputs((p) => ({
-                          ...p,
-                          [trip.id]: {
-                            ...ded,
-                            amount: Number(e.target.value),
-                          },
-                        }))
-                      }
-                      className="w-40 rounded-lg border border-slate-300 px-2.5 py-1.5"
-                    />
-                    <input
-                      placeholder="POD Back Notes (e.g. 2 boxes short)"
-                      value={ded.notes}
-                      onChange={(e) =>
-                        setDeductionInputs((p) => ({
-                          ...p,
-                          [trip.id]: { ...ded, notes: e.target.value },
-                        }))
-                      }
-                      className="w-56 rounded-lg border border-slate-300 px-2.5 py-1.5"
-                    />
-                    <button
-                      onClick={() => handleUploadPod(trip, ledger)}
-                      className="px-3 py-1.5 rounded-lg bg-amber-600 text-white font-semibold hover:bg-amber-700"
-                    >
-                      Upload POD (Front & Back)
-                    </button>
-                  </>
-                )}
-
-                {trip.status === "delivered" &&
-                  ledger &&
-                  !ledger.balance_20_paid && (
-                    <button
-                      onClick={() => handleSettleBalance20(trip, ledger)}
-                      className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-lg bg-emerald-700 text-white font-semibold hover:bg-emerald-800"
-                    >
-                      <CheckCircle2 className="w-3.5 h-3.5" /> Settle 20% POD
-                      Balance ({formatINR(ledger.balance_20_amount)})
-                    </button>
-                  )}
-
-                {trip.status === "settled" && (
-                  <span className="text-emerald-700 font-semibold">
-                    Trip Closed & Reconciled in Monthly P&L ✓
-                  </span>
-                )}
-              </div>
+              <PropagationStepper currentStatus={trip.status} />
             </div>
           );
         })}
       </div>
+
+      {/* Trip Propagation Inspector Drawer */}
+      <Drawer
+        open={Boolean(selectedTrip)}
+        onClose={() => setSelectedTripId(null)}
+        title={
+          selectedLoad
+            ? `${selectedLoad.origin} → ${selectedLoad.destination}`
+            : "Trip Propagation"
+        }
+        subtitle={
+          selectedTrip
+            ? `Vehicle: ${selectedTrip.rc_number} · Driver: ${selectedTrip.driver_name}`
+            : undefined
+        }
+      >
+        {selectedTrip && (
+          <div className="space-y-5 text-sm">
+            <PropagationStepper currentStatus={selectedTrip.status} />
+
+            {/* Document Vault Status */}
+            <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-2 text-xs">
+              <div className="font-semibold text-slate-700">Document Vault</div>
+              <div className="flex justify-between">
+                <span className="text-slate-500 flex items-center gap-1">
+                  <FileText className="w-3.5 h-3.5" /> Lorry Receipt (LR)
+                </span>
+                <span className="font-mono font-medium text-slate-900">
+                  {selectedTrip.lr_number ?? "Pending"}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500 flex items-center gap-1">
+                  <FileText className="w-3.5 h-3.5" /> E-Way Bill
+                </span>
+                <span className="font-mono font-medium text-slate-900">
+                  {selectedTrip.eway_bill_number ?? "Pending"}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500 flex items-center gap-1">
+                  <CheckCircle2 className="w-3.5 h-3.5" /> POD (Front & Back)
+                </span>
+                <span className="font-medium text-slate-900">
+                  {selectedTrip.pod_front_uploaded ? "Uploaded ✓" : "Pending"}
+                </span>
+              </div>
+            </div>
+
+            {/* Ledger Breakdown */}
+            {selectedLedger && (
+              <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-1.5 text-xs">
+                <div className="font-semibold text-slate-700 mb-1">
+                  Settlement Breakdown
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Gross Freight</span>
+                  <span className="font-semibold">
+                    {formatINR(selectedLedger.gross_freight)}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">80% Dispatch Advance</span>
+                  <span className="font-semibold text-emerald-700">
+                    {formatINR(selectedLedger.advance_80_amount)} (
+                    {selectedLedger.advance_80_paid ? "Paid" : "Due"})
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Shortage Deductions</span>
+                  <span className="font-semibold text-rose-600">
+                    -{formatINR(selectedLedger.deductions)}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">20% POD Balance</span>
+                  <span className="font-semibold">
+                    {formatINR(selectedLedger.balance_20_amount)} (
+                    {selectedLedger.balance_20_paid ? "Settled" : "Due"})
+                  </span>
+                </div>
+              </div>
+            )}
+
+            {/* Single Contextual Next Step Action */}
+            <div className="pt-2 border-t border-slate-200 space-y-3">
+              <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                Next Required Action
+              </div>
+
+              {selectedTrip.status === "allotted" && (
+                <div className="space-y-2.5">
+                  <input
+                    placeholder="LR Number (auto-generated if blank)"
+                    value={lrInput}
+                    onChange={(e) => setLrInput(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
+                  />
+                  <input
+                    placeholder="E-Way Bill No (auto-generated if blank)"
+                    value={ewayInput}
+                    onChange={(e) => setEwayInput(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
+                  />
+                  <button
+                    onClick={() => handleUploadDispatchDocs(selectedTrip)}
+                    className="w-full py-2.5 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800"
+                  >
+                    Upload LR & E-Way Bill → Move to Loaded
+                  </button>
+                </div>
+              )}
+
+              {selectedTrip.status === "loaded" &&
+                selectedLedger &&
+                !selectedLedger.advance_80_paid && (
+                  <button
+                    onClick={() =>
+                      handlePayAdvance80(selectedTrip, selectedLedger)
+                    }
+                    className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700"
+                  >
+                    <IndianRupee className="w-4 h-4" />
+                    Disburse 80% Advance (
+                    {formatINR(selectedLedger.advance_80_amount)}) → In Transit
+                  </button>
+                )}
+
+              {selectedTrip.status === "in_transit" && selectedLedger && (
+                <div className="space-y-2.5">
+                  <input
+                    type="number"
+                    placeholder="Shortage Deduction (₹, 0 if clean)"
+                    value={deductionAmt || ""}
+                    onChange={(e) => setDeductionAmt(Number(e.target.value))}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
+                  />
+                  <input
+                    placeholder="POD Back Notes (e.g. Clean / 2 boxes short)"
+                    value={deductionNotes}
+                    onChange={(e) => setDeductionNotes(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
+                  />
+                  <button
+                    onClick={() => handleUploadPod(selectedTrip, selectedLedger)}
+                    className="w-full py-2.5 rounded-xl bg-amber-600 text-white text-xs font-semibold hover:bg-amber-700"
+                  >
+                    Upload POD (Front & Back) → Delivered
+                  </button>
+                </div>
+              )}
+
+              {selectedTrip.status === "delivered" &&
+                selectedLedger &&
+                !selectedLedger.balance_20_paid && (
+                  <button
+                    onClick={() =>
+                      handleSettleBalance20(selectedTrip, selectedLedger)
+                    }
+                    className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-800"
+                  >
+                    <CheckCircle2 className="w-4 h-4" />
+                    Settle 20% Balance (
+                    {formatINR(selectedLedger.balance_20_amount)}) → Settled
+                  </button>
+                )}
+
+              {selectedTrip.status === "settled" && (
+                <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold text-center">
+                  Trip Complete & Reconciled in Monthly P&L ✓
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </Drawer>
     </div>
   );
 }

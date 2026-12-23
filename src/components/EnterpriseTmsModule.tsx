@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Building2, FileCheck2, Plus, Zap } from "lucide-react";
+import { Building2, Plus } from "lucide-react";
 import {
   supabase,
   type Organization,
@@ -13,6 +13,7 @@ import {
   formatINR,
   generateDocCode,
 } from "@/lib/logistics";
+import { ActionMenu, Drawer, ModuleHeader } from "./ui/Primitives";
 
 interface Props {
   contracts: TmsContract[];
@@ -33,6 +34,10 @@ export function EnterpriseTmsModule({
   onNotify,
   onOpenTripVault,
 }: Props) {
+  const isEnterpriseRole =
+    activeOrg.role === "shipper" || activeOrg.role === "admin";
+
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [origin, setOrigin] = useState("Mumbai");
   const [destination, setDestination] = useState("Bengaluru");
   const [vehicleType, setVehicleType] = useState("16-Wheeler Multi-Axle");
@@ -78,6 +83,7 @@ export function EnterpriseTmsModule({
       onNotify(`TMS contract error: ${error.message}`);
       return;
     }
+    setDrawerOpen(false);
     onNotify(`Lane RFQ awarded: ${origin} → ${destination}`);
     await onRefresh();
   }
@@ -90,7 +96,6 @@ export function EnterpriseTmsModule({
       vehicles.find((v) => v.owner_org_id === supplierId) ?? vehicles[0];
     const aggregator = organizations.find((o) => o.role === "aggregator");
 
-    // Create backing load record for route visibility
     const { data: loadData, error: lErr } = await supabase
       .from("loads")
       .insert({
@@ -163,28 +168,56 @@ export function EnterpriseTmsModule({
     });
 
     onNotify(
-      `TMS Auto-Dispatch complete: ${contract.lane_name} (${ewayNo} generated).`
+      `TMS Auto-Dispatch complete: ${contract.lane_name} (${ewayNo} generated) → Trip Vault.`
     );
     await onRefresh();
     onOpenTripVault();
   }
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-      <section className="lg:col-span-8 bg-white border border-slate-200 rounded-xl p-5 shadow-sm">
-        <div className="flex items-center justify-between mb-4">
+    <div>
+      <ModuleHeader
+        pillar="Module B · Enterprise TMS (Licensed)"
+        title="Lane RFQ Tendering & Automated Dispatch"
+        purpose="Demand-only enterprise portal for contracted lanes, L1 transporter awards, automated E-Way bills, and one-click trip propagation."
+        roleHint={isEnterpriseRole ? "Enterprise License Active" : "Shipper-Only Module (Preview)"}
+        primaryAction={
+          isEnterpriseRole ? (
+            <button
+              onClick={() => setDrawerOpen(true)}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 shadow-sm"
+            >
+              <Plus className="w-4 h-4 text-amber-400" />
+              Award Lane RFQ
+            </button>
+          ) : undefined
+        }
+      />
+
+      {!isEnterpriseRole && (
+        <div className="mb-5 p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+          <strong>Role Notice:</strong> Enterprise TMS is licensed to{" "}
+          <strong>Shipper / Demand</strong> organizations. Switch active
+          persona to <em>Dabur India Ltd</em> or <em>Tata Consumer</em> in the
+          header to award RFQs or trigger auto-dispatch.
+        </div>
+      )}
+
+      {/* Clean Lane Contracts Table */}
+      <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Building2 className="w-5 h-5 text-slate-800" />
-            <h2 className="text-lg font-semibold text-slate-900">
-              Enterprise TMS: Contracted Lane RFQs (Module B)
-            </h2>
+            <Building2 className="w-4 h-4 text-slate-700" />
+            <span className="text-sm font-semibold text-slate-900">
+              Active Lane Contracts ({contracts.length})
+            </span>
           </div>
-          <span className="text-xs px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 font-medium">
+          <span className="text-xs text-slate-500">
             Auto E-Way & Invoicing Enabled
           </span>
         </div>
 
-        <div className="space-y-3">
+        <div className="divide-y divide-slate-100">
           {contracts.map((c) => {
             const shipper = orgMap.get(c.shipper_org_id);
             const l1 = c.l1_supplier_org_id
@@ -194,58 +227,58 @@ export function EnterpriseTmsModule({
             return (
               <div
                 key={c.id}
-                className="border border-slate-200 rounded-lg p-4 flex flex-wrap items-center justify-between gap-3 hover:bg-slate-50"
+                className="px-5 py-4 flex flex-wrap items-center justify-between gap-4 hover:bg-slate-50 transition"
               >
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="font-bold text-slate-900">
+                    <span className="font-bold text-sm text-slate-900">
                       {c.lane_name}
                     </span>
-                    <span className="text-xs px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-medium">
+                    <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold">
                       L1: {l1?.company_name ?? "Assigned"}
                     </span>
                   </div>
-                  <p className="text-xs text-slate-500 mt-1">
-                    Enterprise: {shipper?.company_name} · {c.vehicle_type} (
-                    {c.capacity_mt} MT) · Auto-Invoice:{" "}
-                    {c.auto_invoicing ? "On" : "Off"} · Auto E-Way:{" "}
-                    {c.eway_auto_gen ? "On" : "Off"}
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    {shipper?.company_name} · {c.vehicle_type} ({c.capacity_mt}{" "}
+                    MT) · Auto-Invoice: {c.auto_invoicing ? "On" : "Off"} ·
+                    Auto E-Way: {c.eway_auto_gen ? "On" : "Off"}
                   </p>
                 </div>
 
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-4">
                   <div className="text-right">
-                    <div className="font-bold text-slate-900">
+                    <div className="font-bold text-sm text-slate-900 tabular-nums">
                       {formatINR(c.contracted_rate)}
                     </div>
-                    <div className="text-[11px] text-slate-500">
-                      L1 Contract Rate
-                    </div>
+                    <div className="text-[11px] text-slate-500">L1 Rate</div>
                   </div>
-                  <button
-                    onClick={() => handleAutoDispatch(c)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-medium hover:bg-slate-800"
-                  >
-                    <Zap className="w-3.5 h-3.5 text-amber-400" /> Auto-Dispatch
-                    & E-Way
-                  </button>
+                  {isEnterpriseRole && (
+                    <ActionMenu
+                      items={[
+                        {
+                          label: "Auto-Dispatch & Generate E-Way",
+                          onClick: () => handleAutoDispatch(c),
+                          tone: "primary",
+                        },
+                      ]}
+                    />
+                  )}
                 </div>
               </div>
             );
           })}
         </div>
-      </section>
+      </div>
 
-      {/* Create New Lane RFQ */}
-      <section className="lg:col-span-4 bg-white border border-slate-200 rounded-xl p-5 shadow-sm h-fit">
-        <div className="flex items-center gap-2 mb-3">
-          <FileCheck2 className="w-5 h-5 text-slate-700" />
-          <h3 className="text-base font-semibold text-slate-900">
-            Award New Lane RFQ
-          </h3>
-        </div>
-        <form onSubmit={handleCreateContract} className="space-y-3 text-sm">
-          <div className="grid grid-cols-2 gap-2">
+      {/* Drawer: Award New Lane RFQ */}
+      <Drawer
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        title="Award New Lane RFQ"
+        subtitle="Lock L1 contracted rate with automated e-way bill & invoicing"
+      >
+        <form onSubmit={handleCreateContract} className="space-y-3.5 text-sm">
+          <div className="grid grid-cols-2 gap-3">
             <input
               required
               placeholder="Origin City"
@@ -270,7 +303,7 @@ export function EnterpriseTmsModule({
             <option>14-Wheeler Single-Axle</option>
             <option>Container 32ft</option>
           </select>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-3">
             <input
               type="number"
               placeholder="Capacity (MT)"
@@ -301,13 +334,12 @@ export function EnterpriseTmsModule({
           <button
             type="submit"
             disabled={saving}
-            className="w-full inline-flex items-center justify-center gap-1.5 py-2 rounded-lg bg-slate-900 text-white font-medium hover:bg-slate-800 disabled:opacity-50"
+            className="w-full py-2.5 rounded-xl bg-slate-900 text-white font-semibold hover:bg-slate-800 disabled:opacity-50"
           >
-            <Plus className="w-4 h-4" />{" "}
             {saving ? "Saving..." : "Publish & Award Lane Contract"}
           </button>
         </form>
-      </section>
+      </Drawer>
     </div>
   );
 }

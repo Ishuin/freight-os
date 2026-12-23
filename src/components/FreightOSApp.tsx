@@ -108,61 +108,77 @@ export function FreightOSApp({
     setRefreshing(false);
   }, []);
 
-  const tabs: { id: TabId; label: string; icon: React.ReactNode }[] = [
+  const navGroups: {
+    heading: string;
+    items: { id: TabId; label: string; desc: string; icon: React.ReactNode }[];
+  }[] = [
     {
-      id: "marketplace",
-      label: "Freight Marketplace",
-      icon: <LayoutGrid className="w-4 h-4" />,
+      heading: "Module A · Freight & Fleet",
+      items: [
+        {
+          id: "marketplace",
+          label: "Freight Marketplace",
+          desc: "Spot loads & bidding",
+          icon: <LayoutGrid className="w-4 h-4" />,
+        },
+        {
+          id: "fleet",
+          label: "Fleet & Fuel Studio",
+          desc: "Profitability & trucks",
+          icon: <Fuel className="w-4 h-4" />,
+        },
+        {
+          id: "trips",
+          label: "Trip Vault & P&L",
+          desc: "5-stage propagation",
+          icon: <WalletCards className="w-4 h-4" />,
+        },
+      ],
     },
     {
-      id: "fleet",
-      label: "Fleet Utility & AI Fuel",
-      icon: <Fuel className="w-4 h-4" />,
+      heading: "Module B · Enterprise TMS",
+      items: [
+        {
+          id: "tms",
+          label: "Lane RFQ & Contracts",
+          desc: "L1 tenders & e-way",
+          icon: <Building2 className="w-4 h-4" />,
+        },
+      ],
     },
     {
-      id: "trips",
-      label: "Trip Vault & P&L Ledger",
-      icon: <WalletCards className="w-4 h-4" />,
-    },
-    {
-      id: "tms",
-      label: "Enterprise TMS",
-      icon: <Building2 className="w-4 h-4" />,
-    },
-    {
-      id: "kyc",
-      label: "KYC & Trust Admin",
-      icon: <ShieldCheck className="w-4 h-4" />,
+      heading: "Platform Trust",
+      items: [
+        {
+          id: "kyc",
+          label: "KYC & Partners",
+          desc: "PAN / GST verification",
+          icon: <ShieldCheck className="w-4 h-4" />,
+        },
+      ],
     },
   ];
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
-      {/* Top Bar */}
+      {/* Slim Top Context Header */}
       <header className="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-30">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-amber-500 text-slate-950 flex items-center justify-center font-bold">
-              <Truck className="w-5 h-5" />
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-amber-500 text-slate-950 flex items-center justify-center font-bold">
+              <Truck className="w-4 h-4" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-bold text-lg tracking-tight">
-                  FreightOS
-                </span>
-                <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                  Supabase Live
-                </span>
-              </div>
-              <p className="text-xs text-slate-400">
-                Two-Sided Freight Marketplace · Fleet Utility · Enterprise TMS
-              </p>
-            </div>
+            <span className="font-bold text-base tracking-tight">
+              FreightOS
+            </span>
+            <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+              Live
+            </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             <div className="flex items-center gap-2 bg-slate-800 rounded-lg px-2.5 py-1.5 text-xs">
-              <span className="text-slate-400">Active Persona:</span>
+              <span className="text-slate-400">Persona:</span>
               <select
                 value={activeOrgId}
                 onChange={(e) => setActiveOrgId(e.target.value)}
@@ -181,15 +197,15 @@ export function FreightOSApp({
             </div>
 
             {activeOrg && (
-              <span className="text-xs px-2.5 py-1.5 rounded-lg bg-slate-800 text-amber-300 font-medium">
-                Plan: {activeOrg.subscription_tier}
+              <span className="hidden sm:inline-block text-xs px-2.5 py-1.5 rounded-lg bg-slate-800 text-amber-300 font-medium">
+                {activeOrg.subscription_tier}
               </span>
             )}
 
             <button
               onClick={refreshAll}
               disabled={refreshing}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium"
             >
               <RefreshCw
                 className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`}
@@ -198,92 +214,120 @@ export function FreightOSApp({
             </button>
           </div>
         </div>
-
-        {/* Navigation Tabs */}
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 flex overflow-x-auto gap-1 pb-2">
-          {tabs.map((tab) => {
-            const active = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-medium whitespace-nowrap transition ${
-                  active
-                    ? "bg-amber-500 text-slate-950 font-semibold"
-                    : "text-slate-300 hover:bg-slate-800 hover:text-white"
-                }`}
-              >
-                {tab.icon}
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
       </header>
+
+      {/* Main Workspace: Grouped Sidebar + Active Module Canvas */}
+      <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 flex-1 flex flex-col md:flex-row gap-6">
+        <aside className="w-full md:w-64 shrink-0 space-y-5">
+          {navGroups.map((group) => (
+            <div key={group.heading}>
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 px-2 mb-1.5">
+                {group.heading}
+              </div>
+              <div className="space-y-1">
+                {group.items.map((item) => {
+                  const active = activeTab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      onClick={() => setActiveTab(item.id)}
+                      className={`w-full text-left px-3 py-2.5 rounded-xl flex items-start gap-2.5 transition ${
+                        active
+                          ? "bg-slate-900 text-white shadow-sm"
+                          : "text-slate-700 hover:bg-white hover:shadow-sm"
+                      }`}
+                    >
+                      <span
+                        className={`mt-0.5 ${
+                          active ? "text-amber-400" : "text-slate-400"
+                        }`}
+                      >
+                        {item.icon}
+                      </span>
+                      <div>
+                        <div className="text-xs font-semibold leading-tight">
+                          {item.label}
+                        </div>
+                        <div
+                          className={`text-[11px] mt-0.5 ${
+                            active ? "text-slate-300" : "text-slate-500"
+                          }`}
+                        >
+                          {item.desc}
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </aside>
+
+        <main className="flex-1 min-w-0">
+          {activeOrg && activeTab === "marketplace" && (
+            <MarketplaceModule
+              loads={loads}
+              bids={bids}
+              trips={trips}
+              vehicles={vehicles}
+              organizations={organizations}
+              activeOrg={activeOrg}
+              onRefresh={refreshAll}
+              onNotify={notify}
+              onOpenTripVault={() => setActiveTab("trips")}
+            />
+          )}
+
+          {activeOrg && activeTab === "fleet" && (
+            <FleetUtilityModule
+              vehicles={vehicles}
+              organizations={organizations}
+              activeOrg={activeOrg}
+              onRefresh={refreshAll}
+              onNotify={notify}
+            />
+          )}
+
+          {activeTab === "trips" && (
+            <TripLedgerModule
+              trips={trips}
+              loads={loads}
+              ledgers={ledgers}
+              organizations={organizations}
+              onRefresh={refreshAll}
+              onNotify={notify}
+            />
+          )}
+
+          {activeOrg && activeTab === "tms" && (
+            <EnterpriseTmsModule
+              contracts={contracts}
+              organizations={organizations}
+              vehicles={vehicles}
+              activeOrg={activeOrg}
+              onRefresh={refreshAll}
+              onNotify={notify}
+              onOpenTripVault={() => setActiveTab("trips")}
+            />
+          )}
+
+          {activeTab === "kyc" && (
+            <KycAdminModule
+              organizations={organizations}
+              onRefresh={refreshAll}
+              onNotify={notify}
+            />
+          )}
+        </main>
+      </div>
 
       {/* Toast Notification */}
       {toast && (
-        <div className="fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-sm px-4 py-2.5 rounded-xl shadow-lg border border-slate-700">
+        <div className="fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-xl shadow-lg border border-slate-700">
           {toast}
         </div>
       )}
-
-      {/* Main Content */}
-      <main className="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 flex-1">
-        {activeOrg && activeTab === "marketplace" && (
-          <MarketplaceModule
-            loads={loads}
-            bids={bids}
-            vehicles={vehicles}
-            organizations={organizations}
-            activeOrg={activeOrg}
-            onRefresh={refreshAll}
-            onNotify={notify}
-            onOpenTripVault={() => setActiveTab("trips")}
-          />
-        )}
-
-        {activeOrg && activeTab === "fleet" && (
-          <FleetUtilityModule
-            vehicles={vehicles}
-            organizations={organizations}
-            activeOrg={activeOrg}
-            onRefresh={refreshAll}
-            onNotify={notify}
-          />
-        )}
-
-        {activeTab === "trips" && (
-          <TripLedgerModule
-            trips={trips}
-            loads={loads}
-            ledgers={ledgers}
-            organizations={organizations}
-            onRefresh={refreshAll}
-            onNotify={notify}
-          />
-        )}
-
-        {activeOrg && activeTab === "tms" && (
-          <EnterpriseTmsModule
-            contracts={contracts}
-            organizations={organizations}
-            vehicles={vehicles}
-            activeOrg={activeOrg}
-            onRefresh={refreshAll}
-            onNotify={notify}
-            onOpenTripVault={() => setActiveTab("trips")}
-          />
-        )}
-
-        {activeTab === "kyc" && (
-          <KycAdminModule
-            organizations={organizations}
-            onRefresh={refreshAll}
-            onNotify={notify}
-          />
-        )}
-      </main>
     </div>
   );
 }
